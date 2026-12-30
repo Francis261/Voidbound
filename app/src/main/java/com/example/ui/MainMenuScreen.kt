@@ -130,19 +130,22 @@ fun MainMenuScreen(
             )
 
             // Warm lantern radial glow breathing near lower center
-            val lampCenter = Offset(size.width * 0.42f, size.height * 0.72f)
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        Color(0x55F6B74E).copy(alpha = 0.24f * glowPulse),
-                        Color.Transparent,
+            if (size.width > 2f && size.height > 2f) {
+                val lampCenter = Offset(size.width * 0.42f, size.height * 0.72f)
+                val glowRadius = (size.width * 0.48f).coerceAtLeast(1f)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0x55F6B74E).copy(alpha = 0.24f * glowPulse),
+                            Color.Transparent,
+                        ),
+                        center = lampCenter,
+                        radius = glowRadius,
                     ),
+                    radius = glowRadius,
                     center = lampCenter,
-                    radius = size.width * 0.48f,
-                ),
-                radius = size.width * 0.48f,
-                center = lampCenter,
-            )
+                )
+            }
 
             // Drifting dust motes / cyan portal spores
             motes.forEachIndexed { idx, (fx, fy, rad) ->

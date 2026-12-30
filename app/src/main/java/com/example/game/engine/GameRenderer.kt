@@ -799,8 +799,9 @@ class GameRenderer(
             }
             // Creature Sense Upgrade radar ping ring
             if (senseRange > 0f && d < senseRange && e.lightExposure < 0.35f) {
-                val pulse = (engine.elapsedTime * 1.8f + e.id.hashCode()) % 1f
-                strokePaint.color = Color.argb(((1f - pulse) * 145).toInt(), 255, 92, 112)
+                val pulse = ((engine.elapsedTime * 1.8f + kotlin.math.abs(e.id.hashCode() % 100) * 0.01f) % 1f).coerceIn(0f, 1f)
+                val alpha = ((1f - pulse) * 145f).toInt().coerceIn(0, 255)
+                strokePaint.color = Color.argb(alpha, 255, 92, 112)
                 strokePaint.strokeWidth = 2.2f
                 canvas.drawCircle(e.x, e.y, 12f + pulse * 30f, strokePaint)
             }
@@ -814,9 +815,10 @@ class GameRenderer(
             if (engine.collectedTreasureIds.contains(t.id)) continue
             val d = hypot(t.x - engine.playerX, t.y - engine.playerY)
             if (d > range) continue
-            val pulse = (engine.elapsedTime * 1.4f + t.x * 0.01f) % 1f
+            val pulse = ((engine.elapsedTime * 1.4f + kotlin.math.abs(t.x * 0.01f)) % 1f).coerceIn(0f, 1f)
             val c = t.rarity.colorInt
-            strokePaint.color = Color.argb(((1f - pulse) * 165).toInt(), Color.red(c), Color.green(c), Color.blue(c))
+            val alpha = ((1f - pulse) * 165f).toInt().coerceIn(0, 255)
+            strokePaint.color = Color.argb(alpha, Color.red(c), Color.green(c), Color.blue(c))
             strokePaint.strokeWidth = 2.2f
             canvas.drawCircle(t.x, t.y, 8f + pulse * 26f, strokePaint)
         }
@@ -847,12 +849,13 @@ class GameRenderer(
     private fun drawScreenAtmosphere(canvas: Canvas, engine: GameEngine, width: Int, height: Int) {
         val w = width.toFloat()
         val h = height.toFloat()
+        if (w <= 1f || h <= 1f) return
 
         // Damage crimson flash
         if (engine.damageFlash > 0.02f) {
             fillPaint.shader = RadialGradient(
-                w * 0.5f, h * 0.5f, maxOf(w, h) * 0.65f,
-                intArrayOf(Color.TRANSPARENT, Color.argb((engine.damageFlash * 150).toInt(), 210, 30, 52)),
+                w * 0.5f, h * 0.5f, (maxOf(w, h) * 0.65f).coerceAtLeast(1f),
+                intArrayOf(Color.TRANSPARENT, Color.argb((engine.damageFlash * 150).toInt().coerceIn(0, 255), 210, 30, 52)),
                 floatArrayOf(0.45f, 1f),
                 Shader.TileMode.CLAMP,
             )
@@ -862,13 +865,13 @@ class GameRenderer(
 
         // Portal warp cyan flash
         if (engine.portalWarpPulse > 0.02f) {
-            fillPaint.color = Color.argb((engine.portalWarpPulse * 110).toInt(), 92, 232, 255)
+            fillPaint.color = Color.argb((engine.portalWarpPulse * 110).toInt().coerceIn(0, 255), 92, 232, 255)
             canvas.drawRect(0f, 0f, w, h, fillPaint)
         }
 
         // Subtle atmospheric edge vignette
         fillPaint.shader = RadialGradient(
-            w * 0.5f, h * 0.55f, maxOf(w, h) * 0.72f,
+            w * 0.5f, h * 0.55f, (maxOf(w, h) * 0.72f).coerceAtLeast(1f),
             intArrayOf(Color.TRANSPARENT, Color.argb(115, 2, 4, 10)),
             floatArrayOf(0.55f, 1f),
             Shader.TileMode.CLAMP,

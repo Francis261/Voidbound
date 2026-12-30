@@ -89,12 +89,13 @@ class LightingEngine {
     }
 
     fun ensureLightmapSize(screenWidth: Int, screenHeight: Int, highPrecision: Boolean) {
-        val targetScale = if (highPrecision) 0.45f else 0.34f
-        val lw = (screenWidth * targetScale).toInt().coerceIn(160, 640)
-        val lh = (screenHeight * targetScale).toInt().coerceIn(280, 1140)
+        if (screenWidth <= 0 || screenHeight <= 0) return
+        val targetScale = if (highPrecision) 0.40f else 0.30f
+        val lw = (screenWidth * targetScale).toInt().coerceIn(144, 480)
+        val lh = (screenHeight * targetScale).toInt().coerceIn(256, 880)
         lightScale = targetScale
         val existing = lightBitmap
-        if (existing == null || existing.width != lw || existing.height != lh) {
+        if (existing == null || existing.isRecycled || existing.width != lw || existing.height != lh) {
             existing?.recycle()
             val bmp = Bitmap.createBitmap(lw, lh, Bitmap.Config.ARGB_8888)
             lightBitmap = bmp
@@ -238,7 +239,7 @@ class LightingEngine {
             val ly = (l.y - camY) * invScaleY
             val lRad = rad * invScaleX
 
-            if (lRad < 2f) continue
+            if (!lRad.isFinite() || lRad < 2f) continue
 
             val intensity = (l.intensity * flick).coerceIn(0.15f, 1.35f)
             val r = (Color.red(l.colorInt) * intensity).toInt().coerceIn(0, 255)
@@ -259,8 +260,12 @@ class LightingEngine {
 
             if (l.castsShadows && highPrecision) {
                 val count = computeVisibilityPolygon(l.x, l.y, rad, area.segments, false, polyX, polyY)
-                buildScaledPath(visPath, polyX, polyY, count, camX, camY, invScaleX, invScaleY)
-                lc.drawPath(visPath, softScreenPaint)
+                if (count >= 3) {
+                    buildScaledPath(visPath, polyX, polyY, count, camX, camY, invScaleX, invScaleY)
+                    lc.drawPath(visPath, softScreenPaint)
+                } else {
+                    lc.drawCircle(lx, ly, lRad, softScreenPaint)
+                }
             } else {
                 lc.drawCircle(lx, ly, lRad, softScreenPaint)
             }
@@ -274,6 +279,7 @@ class LightingEngine {
             val ly = (py - camY) * invScaleY
             val pulse = 1f + sin(timeSec * 3.1f + i).toFloat() * 0.12f
             val lRad = 220f * pulse * invScaleX
+            if (!lRad.isFinite() || lRad < 2f) continue
             val r = Color.red(pColor)
             val g = Color.green(pColor)
             val b = Color.blue(pColor)
@@ -291,7 +297,7 @@ class LightingEngine {
         }
 
         // 4. Player dynamic raycasted lamp!
-        val effectiveRadius = lampRadius + flareBoost * 240f
+        val effectiveRadius = (lampRadius + flareBoost * 240f).coerceAtLeast(40f)
         lastLampWorldX = lampX
         lastLampWorldY = lampY
         lastLampRadius = effectiveRadius
@@ -303,7 +309,7 @@ class LightingEngine {
 
         val lx = (lampX - camX) * invScaleX
         val ly = (lampY - camY) * invScaleY
-        val lRad = effectiveRadius * invScaleX
+        val lRad = (effectiveRadius * invScaleX).coerceAtLeast(2f)
 
         buildScaledPath(visPath, lastPlayerPolyX, lastPlayerPolyY, polyCount, camX, camY, invScaleX, invScaleY)
 
@@ -327,14 +333,18 @@ class LightingEngine {
             floatArrayOf(0f, 0.24f, 0.56f, 0.84f, 1f),
             Shader.TileMode.CLAMP,
         )
-        lc.drawPath(visPath, softScreenPaint)
+        if (polyCount >= 3) {
+            lc.drawPath(visPath, softScreenPaint)
+        } else {
+            lc.drawCircle(lx, ly, lRad, softScreenPaint)
+        }
 
         // Directional ahead beam offset slightly in player's facing direction (so looking upward reveals further ahead!)
         val beamOffset = effectiveRadius * 0.26f
         val beamX = lx + cos(facingAngle) * beamOffset * invScaleX
         val beamY = ly + sin(facingAngle) * beamOffset * invScaleY
         val beamRad = lRad * 0.72f
-        if (beamRad > 4f) {
+        if (beamRad.isFinite() && beamRad > 4f && polyCount >= 3) {
             lc.save()
             lc.clipPath(visPath)
             softScreenPaint.shader = RadialGradient(
@@ -352,7 +362,7 @@ class LightingEngine {
         }
 
         // Personal dim rim around explorer so silhouette is never totally lost even under heavy interference
-        val rimRad = 62f * invScaleX
+        val rimRad = (62f * invScaleX).coerceAtLeast(2f)
         lightAddPaint.shader = RadialGradient(
             lx, ly, rimRad,
             intArrayOf(Color.rgb(110, 108, 122), Color.rgb(0, 0, 0)),
@@ -362,26 +372,30 @@ class LightingEngine {
         lc.drawCircle(lx, ly, rimRad, lightAddPaint)
 
         // 5. Blit multiply lightmap over entire screen!
-        destRect.set(0f, 0f, screenWidth.toFloat(), screenHeight.toFloat())
-        screenCanvas.drawBitmap(bmp, null, destRect, multiplyBlitPaint)
+        if (!bmp.isRecycled) {
+            destRect.set(0f, 0f, screenWidth.toFloat(), screenHeight.toFloat())
+            screenCanvas.drawBitmap(bmp, null, destRect, multiplyBlitPaint)
+        }
 
         // 6. Subtle additive volumetric lamp haze clipped to visibility polygon on main screen
         val sx = (lampX - camX) * zoom
         val sy = (lampY - camY) * zoom
-        val sRad = effectiveRadius * zoom * 0.85f
-        buildScaledPath(visPath, lastPlayerPolyX, lastPlayerPolyY, polyCount, camX, camY, zoom, zoom)
-        val hazeAlpha = ((26 + flareBoost * 65) * amb.coerceAtLeast(0.35f)).toInt().coerceIn(0, 95)
-        additiveOverlayPaint.shader = RadialGradient(
-            sx, sy, sRad,
-            intArrayOf(
-                Color.argb(hazeAlpha, cR, cG, cB),
-                Color.argb((hazeAlpha * 0.45f).toInt(), mR, mG, mB),
-                Color.argb(0, mR, mG, mB),
-            ),
-            floatArrayOf(0f, 0.42f, 1f),
-            Shader.TileMode.CLAMP,
-        )
-        screenCanvas.drawPath(visPath, additiveOverlayPaint)
+        val sRad = (effectiveRadius * zoom * 0.85f).coerceAtLeast(2f)
+        if (polyCount >= 3 && sRad.isFinite()) {
+            buildScaledPath(visPath, lastPlayerPolyX, lastPlayerPolyY, polyCount, camX, camY, zoom, zoom)
+            val hazeAlpha = ((26 + flareBoost * 65) * amb.coerceAtLeast(0.35f)).toInt().coerceIn(0, 95)
+            additiveOverlayPaint.shader = RadialGradient(
+                sx, sy, sRad,
+                intArrayOf(
+                    Color.argb(hazeAlpha, cR, cG, cB),
+                    Color.argb((hazeAlpha * 0.45f).toInt(), mR, mG, mB),
+                    Color.argb(0, mR, mG, mB),
+                ),
+                floatArrayOf(0f, 0.42f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+            screenCanvas.drawPath(visPath, additiveOverlayPaint)
+        }
     }
 
     private fun buildScaledPath(

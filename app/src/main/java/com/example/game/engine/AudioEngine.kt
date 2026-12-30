@@ -145,11 +145,21 @@ class AudioEngine {
     }
 
     private fun runAudioLoop() {
-        val minBuf = AudioTrack.getMinBufferSize(
-            sampleRate,
-            AudioFormat.CHANNEL_OUT_STEREO,
-            AudioFormat.ENCODING_PCM_16BIT,
-        ).coerceAtLeast(2048)
+        val rawMinBuf = try {
+            AudioTrack.getMinBufferSize(
+                sampleRate,
+                AudioFormat.CHANNEL_OUT_STEREO,
+                AudioFormat.ENCODING_PCM_16BIT,
+            )
+        } catch (_: Throwable) {
+            running = false
+            return
+        }
+        if (rawMinBuf <= 0) {
+            running = false
+            return
+        }
+        val minBuf = rawMinBuf.coerceAtLeast(2048)
 
         val chunkFrames = 512
         val pcm = ShortArray(chunkFrames * 2)

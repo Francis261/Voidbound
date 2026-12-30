@@ -77,19 +77,26 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         viewModelScope.launch {
-            saveRepository.saveStateFlow.collect { save ->
-                cachedSave = save
-                _saveSummary.value = buildSummary(save)
+            try {
+                saveRepository.saveStateFlow.collect { save ->
+                    cachedSave = save
+                    _saveSummary.value = buildSummary(save)
+                }
+            } catch (_: Throwable) {
+                cachedSave = null
+                _saveSummary.value = SaveSummary(exists = false)
             }
         }
         viewModelScope.launch {
-            saveRepository.settingsFlow.collect { s ->
-                _settings.value = s
-                engine.settings = s
-                audioEngine.updateSettings(s)
+            try {
+                saveRepository.settingsFlow.collect { s ->
+                    _settings.value = s
+                    engine.settings = s
+                    audioEngine.updateSettings(s)
+                }
+            } catch (_: Throwable) {
             }
         }
-        audioEngine.start()
     }
 
     private fun buildSummary(save: SaveData?): SaveSummary {
@@ -264,6 +271,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         _settingsOpen.value = false
         _portalPickerOpen.value = false
         engine.paused = true
+        audioEngine.pause()
         _screen.value = AppScreen.MENU
     }
 
@@ -283,7 +291,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         engine.settings = next
         audioEngine.updateSettings(next)
         viewModelScope.launch(Dispatchers.IO) {
-            saveRepository.saveSettings(next)
+            try {
+                saveRepository.saveSettings(next)
+            } catch (_: Throwable) {
+            }
         }
     }
 
@@ -295,7 +306,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun onAppResume() {
-        audioEngine.resume()
+        if (_screen.value == AppScreen.PLAYING) {
+            audioEngine.resume()
+        }
     }
 
     private fun syncPauseState() {
@@ -304,7 +317,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun persistSave(data: SaveData) {
         viewModelScope.launch(Dispatchers.IO) {
-            saveRepository.saveGame(data)
+            try {
+                saveRepository.saveGame(data)
+            } catch (_: Throwable) {
+            }
         }
     }
 

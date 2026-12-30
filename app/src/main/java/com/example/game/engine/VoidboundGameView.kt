@@ -76,6 +76,10 @@ class VoidboundGameView(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        renderer.render(canvas, engine, width, height)
+        if (width <= 0 || height <= 0) return
+        try {
+            renderer.render(canvas, engine, width, height)
+        } catch (_: Throwable) {
+        }
     }
 }

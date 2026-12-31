@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [SaveStateEntity::class, SettingsEntity::class],
-    version = 1,
+    version = 3,
     exportSchema = false,
 )
 abstract class VoidboundDatabase : RoomDatabase() {

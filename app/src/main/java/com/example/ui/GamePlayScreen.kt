@@ -29,17 +29,24 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Backpack
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material.icons.rounded.DoorFront
-import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FlashOn
+import androidx.compose.material.icons.rounded.GpsFixed
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.LocalHospital
 import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Storefront
+import androidx.compose.material.icons.rounded.TaskAlt
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -60,17 +67,24 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import coil.compose.AsyncImage
+import com.example.R
 import com.example.game.engine.GameEngine
 import com.example.game.engine.GameRenderer
 import com.example.game.engine.VoidboundGameView
 import com.example.game.model.GameSettings
 import com.example.game.model.HudSnapshot
 import com.example.game.model.InteractTarget
+import com.example.game.model.LevelHazard
 import com.example.game.model.TreasureRarity
 import com.example.ui.theme.AbyssCrimson
 import com.example.ui.theme.EclipseCyan
@@ -101,7 +115,11 @@ fun GamePlayScreen(
     onInteract: () -> Unit,
     onFlare: () -> Unit,
     onStrike: () -> Unit,
+    onSpell: () -> Unit,
     onMedkit: () -> Unit,
+    onSpeedPotion: () -> Unit,
+    onOilPotion: () -> Unit,
+    onOpenMap: () -> Unit,
     onPause: () -> Unit,
     onOpenInventory: () -> Unit,
 ) {
@@ -110,363 +128,279 @@ fun GamePlayScreen(
             .fillMaxSize()
             .background(VoidBlack),
     ) {
-        // Full-bleed hardware-accelerated 2D game viewport with real-time raycast lighting
         AndroidView(
-            factory = { ctx ->
-                VoidboundGameView(
-                    context = ctx,
-                    engine = engine,
-                    renderer = renderer,
-                    onHudTick = onHudTick,
-                )
-            },
-            modifier = Modifier
-                .fillMaxSize()
-                .testTag("game_viewport"),
+            factory = { ctx -> VoidboundGameView(ctx, engine, renderer, onHudTick) },
+            modifier = Modifier.fillMaxSize().testTag("game_viewport"),
         )
 
-        // Minimal, atmospheric top HUD
+        // Top HUD
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 10.dp, vertical = 8.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Top,
             ) {
-                // Top-left: Health + Lamp status + compact resources
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = ObsidianSurface.copy(alpha = 0.72f),
-                        border = BorderStroke(
-                            1.dp,
-                            if (hud.lampInterference) RelicViolet.copy(alpha = 0.8f) else ObsidianBorder.copy(alpha = 0.85f),
-                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        color = ObsidianSurface.copy(alpha = 0.78f),
+                        border = BorderStroke(1.dp, if (hud.lampInterference) RelicViolet else ObsidianBorder),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
                         ) {
-                            // Lamp stability ring
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier.size(32.dp),
-                            ) {
-                                val lampTint = if (hud.lampInterference) RelicViolet else LampAmber
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(30.dp)) {
+                                val lampTint = if (hud.lampInterference) RelicViolet else if (hud.oilBoostActive) RarityMythic else LampAmber
                                 Canvas(modifier = Modifier.fillMaxSize()) {
-                                    drawCircle(
-                                        color = Color.White.copy(alpha = 0.14f),
-                                        style = Stroke(width = 3.dp.toPx()),
-                                    )
-                                    drawArc(
-                                        color = lampTint,
-                                        startAngle = -90f,
-                                        sweepAngle = 360f * (hud.lampCharge / 100f).coerceIn(0f, 1f),
-                                        useCenter = false,
-                                        style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
-                                    )
+                                    drawCircle(Color.White.copy(alpha = 0.14f), style = Stroke(3.dp.toPx()))
+                                    drawArc(lampTint, -90f, 360f * (hud.lampCharge / 100f).coerceIn(0f, 1f), false, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
                                 }
-                                Icon(
-                                    imageVector = Icons.Rounded.LightMode,
-                                    contentDescription = "Lamp energy",
-                                    tint = if (hud.lampInterference) RelicViolet else LampAmberBright,
-                                    modifier = Modifier.size(16.dp),
-                                )
+                                Icon(Icons.Rounded.LightMode, contentDescription = "Lamp energy", tint = lampTint, modifier = Modifier.size(15.dp))
                             }
-
                             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                // HP Bar
                                 val hpFrac = (hud.hp / hud.maxHp).coerceIn(0f, 1f)
-                                Box(
-                                    modifier = Modifier
-                                        .width(96.dp)
-                                        .height(8.dp)
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .background(Color.White.copy(alpha = 0.12f)),
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth(hpFrac)
-                                            .height(8.dp)
-                                            .clip(RoundedCornerShape(4.dp))
-                                            .background(if (hpFrac < 0.3f) AbyssCrimson else VerdantSpore),
-                                    )
+                                Box(Modifier.width(90.dp).height(8.dp).clip(RoundedCornerShape(4.dp)).background(Color.White.copy(alpha = 0.12f))) {
+                                    Box(Modifier.fillMaxWidth(hpFrac).height(8.dp).clip(RoundedCornerShape(4.dp)).background(if (hpFrac < 0.3f) AbyssCrimson else VerdantSpore))
                                 }
-                                // Stamina thin bar
                                 val stamFrac = (hud.stamina / 100f).coerceIn(0f, 1f)
-                                Box(
-                                    modifier = Modifier
-                                        .width(96.dp)
-                                        .height(3.dp)
-                                        .clip(RoundedCornerShape(2.dp))
-                                        .background(Color.White.copy(alpha = 0.10f)),
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth(stamFrac)
-                                            .height(3.dp)
-                                            .background(EclipseCyan.copy(alpha = 0.85f)),
-                                    )
+                                Box(Modifier.width(90.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.10f))) {
+                                    Box(Modifier.fillMaxWidth(stamFrac).height(3.dp).background(if (hud.speedBoostActive) RarityMythic else EclipseCyan))
                                 }
                             }
                         }
                     }
 
-                    // Compact resource pill
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = ObsidianSurface.copy(alpha = 0.65f),
-                        border = BorderStroke(1.dp, ObsidianBorder.copy(alpha = 0.6f)),
+                        shape = RoundedCornerShape(9.dp),
+                        color = ObsidianSurface.copy(alpha = 0.72f),
+                        border = BorderStroke(1.dp, ObsidianBorder.copy(alpha = 0.7f)),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
                         ) {
                             ResourceMini(Icons.Rounded.MonetizationOn, LampAmber, hud.coins)
                             ResourceMini(Icons.Rounded.Diamond, EclipseCyan, hud.crystals)
-                            if (hud.keys > 0) {
-                                ResourceMini(Icons.Rounded.Key, RelicViolet, hud.keys)
-                            }
-                            if (hud.starShards > 0) {
-                                ResourceMini(Icons.Rounded.AutoAwesome, RarityMythic, hud.starShards)
+                            if (hud.keys > 0) ResourceMini(Icons.Rounded.Key, RelicViolet, hud.keys)
+                            if (hud.starShards > 0) ResourceMini(Icons.Rounded.AutoAwesome, RarityMythic, hud.starShards)
+                        }
+                    }
+
+                    // Active Sector Quest Tracker Pill
+                    val qTitle = hud.questTitle
+                    if (qTitle != null) {
+                        val qCol = if (hud.questCompleted) VerdantSpore else LampAmberBright
+                        Surface(
+                            shape = RoundedCornerShape(9.dp),
+                            color = ObsidianSurface.copy(alpha = 0.74f),
+                            border = BorderStroke(1.dp, qCol.copy(alpha = 0.55f)),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                Icon(Icons.Rounded.TaskAlt, contentDescription = null, tint = qCol, modifier = Modifier.size(12.dp))
+                                Text(
+                                    text = if (hud.questCompleted) "COMPLETE · $qTitle" else "$qTitle · ${hud.questProgressText ?: ""}",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                    color = qCol,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
                         }
                     }
                 }
 
-                // Top-right: Area info + Pack & Pause buttons (48dp touch targets!)
-                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    IconButton(
+                        onClick = onOpenMap,
+                        colors = IconButtonDefaults.iconButtonColors(containerColor = ObsidianSurface.copy(alpha = 0.80f), contentColor = EclipseCyan),
+                        modifier = Modifier.testTag("hud_map_button"),
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = ObsidianSurface.copy(alpha = 0.72f),
-                            border = BorderStroke(1.dp, ObsidianBorder.copy(alpha = 0.8f)),
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                horizontalAlignment = Alignment.End,
-                            ) {
-                                Text(
-                                    text = hud.areaName.uppercase(),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = StarlightWhite,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = "${hud.explorationPercent}% · ${if (hud.isInRoom) "INTERIOR" else hud.planetName}",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
-                                    color = EclipseCyan.copy(alpha = 0.88f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-
-                        Box {
-                            IconButton(
-                                onClick = onOpenInventory,
-                                colors = IconButtonDefaults.iconButtonColors(
-                                    containerColor = ObsidianSurface.copy(alpha = 0.78f),
-                                    contentColor = if (hud.upgradeHintAvailable) LampAmberBright else StarlightWhite,
-                                ),
-                                modifier = Modifier.testTag("hud_inventory_button"),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Backpack,
-                                    contentDescription = "Expedition Pack and Upgrades",
-                                    modifier = Modifier.size(21.dp),
-                                )
-                            }
-                            if (hud.upgradeHintAvailable) {
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.TopEnd)
-                                        .padding(top = 8.dp, end = 8.dp)
-                                        .size(8.dp)
-                                        .background(LampAmber, CircleShape),
-                                )
-                            }
-                        }
-
+                        Icon(Icons.Rounded.Public, contentDescription = "Galactic World Map", modifier = Modifier.size(20.dp))
+                    }
+                    Box {
                         IconButton(
-                            onClick = onPause,
-                            colors = IconButtonDefaults.iconButtonColors(
-                                containerColor = ObsidianSurface.copy(alpha = 0.78f),
-                                contentColor = StarlightWhite,
-                            ),
-                            modifier = Modifier.testTag("hud_pause_button"),
+                            onClick = onOpenInventory,
+                            colors = IconButtonDefaults.iconButtonColors(containerColor = ObsidianSurface.copy(alpha = 0.80f), contentColor = if (hud.upgradeHintAvailable) LampAmberBright else StarlightWhite),
+                            modifier = Modifier.testTag("hud_inventory_button"),
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Pause,
-                                contentDescription = "Pause game",
-                                modifier = Modifier.size(22.dp),
-                            )
+                            Icon(Icons.Rounded.Backpack, contentDescription = "Arsenal & Upgrades", modifier = Modifier.size(20.dp))
+                        }
+                        if (hud.upgradeHintAvailable) {
+                            Box(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp).size(8.dp).background(LampAmber, CircleShape))
                         }
                     }
+                    IconButton(
+                        onClick = onPause,
+                        colors = IconButtonDefaults.iconButtonColors(containerColor = ObsidianSurface.copy(alpha = 0.80f), contentColor = StarlightWhite),
+                        modifier = Modifier.testTag("hud_pause_button"),
+                    ) {
+                        Icon(Icons.Rounded.Pause, contentDescription = "Pause", modifier = Modifier.size(21.dp))
+                    }
+                }
+            }
 
-                    if (hud.lampInterference) {
+            // World hazard countdown / magma warning chip
+            if (hud.activeHazard != LevelHazard.NONE) {
+                Spacer(modifier = Modifier.height(6.dp))
+                val hzColor = Color(hud.activeHazard.badgeColorInt)
+                val hzText = when (hud.activeHazard) {
+                    LevelHazard.COLLAPSE_TIMER -> {
+                        val s = hud.hazardTimeRemainingSec.toInt().coerceAtLeast(0)
+                        "COLLAPSE IN %d:%02d".format(s / 60, s % 60)
+                    }
+                    LevelHazard.RISING_LAVA -> "MAGMA RISING · ${(hud.hazardProgressFrac * 100).toInt()}%"
+                    else -> hud.activeHazard.label.uppercase()
+                }
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = ObsidianSurface.copy(alpha = 0.86f),
+                    border = BorderStroke(1.dp, hzColor.copy(alpha = 0.8f)),
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                ) {
+                    Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Rounded.Warning, contentDescription = null, tint = hzColor, modifier = Modifier.size(14.dp))
+                        Text(hzText, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = hzColor, letterSpacing = 1.2.sp)
+                    }
+                }
+            }
+
+            // Urgent Mimic trap warning!
+            AnimatedVisibility(visible = hud.isGrabbedByMimic) {
+                Box(Modifier.fillMaxWidth().padding(top = 6.dp), contentAlignment = Alignment.Center) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = AbyssCrimson.copy(alpha = 0.9f),
+                        border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.7f)),
+                    ) {
                         Text(
-                            text = "LAMP INTERFERENCE",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
-                            color = RelicViolet,
-                            letterSpacing = 1.4.sp,
+                            "MIMIC TRAP! STRIKE OR FLARE TO BREAK FREE!",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
                         )
                     }
                 }
             }
 
-            // Boss Health Bar when fighting Sentinel / Archon
-            AnimatedVisibility(
-                visible = hud.activeBossName != null,
-                enter = fadeIn() + slideInVertically(),
-                exit = fadeOut() + slideOutVertically(),
-            ) {
-                hud.activeBossName?.let { bossName ->
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = ObsidianSurface.copy(alpha = 0.85f),
-                        border = BorderStroke(1.dp, AbyssCrimson.copy(alpha = 0.65f)),
+            // Boss Encounter Reveal Banner (with atmospheric boss art!)
+            AnimatedVisibility(visible = hud.bossBannerTitle != null, enter = fadeIn() + slideInVertically(), exit = fadeOut() + slideOutVertically()) {
+                val bTitle = hud.bossBannerTitle
+                if (bTitle != null) {
+                    val previewBoss = if (LocalInspectionMode.current) painterResource(R.drawable.img_boss_citadel) else null
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 8.dp, start = 20.dp, end = 20.dp),
+                            .padding(top = 8.dp, start = 14.dp, end = 14.dp)
+                            .height(74.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(ObsidianSurface),
                     ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
+                        AsyncImage(
+                            model = R.drawable.img_boss_citadel,
+                            contentDescription = "Boss encounter banner",
+                            placeholder = previewBoss,
+                            error = previewBoss,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color(0xAA0C040A)),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Text(
-                                text = bossName.uppercase(),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = AbyssCrimson,
-                                letterSpacing = 1.6.sp,
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(7.dp)
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .background(Color.White.copy(alpha = 0.12f)),
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth(hud.activeBossHpFrac)
-                                        .height(7.dp)
-                                        .background(AbyssCrimson),
-                                )
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 12.dp)) {
+                                Text(bTitle, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = AbyssCrimson, letterSpacing = 1.6.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                hud.bossBannerSubtitle?.let { sub ->
+                                    Text(sub, style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp), color = StarlightWhite.copy(alpha = 0.9f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
                             }
                         }
                     }
                 }
             }
 
-            // Treasure / Status Toast Notification
-            AnimatedVisibility(
-                visible = hud.toast != null || statusBanner != null,
-                enter = fadeIn() + slideInVertically(),
-                exit = fadeOut() + slideOutVertically(),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 10.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
+            // Boss Health Bar with Phase Badge
+            AnimatedVisibility(visible = hud.activeBossName != null, enter = fadeIn() + slideInVertically(), exit = fadeOut() + slideOutVertically()) {
+                hud.activeBossName?.let { bossName ->
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = ObsidianSurface.copy(alpha = 0.88f),
+                        border = BorderStroke(1.2.dp, if (hud.activeBossPhase >= 2) RarityMythic.copy(alpha = 0.85f) else AbyssCrimson.copy(alpha = 0.8f)),
+                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp, start = 18.dp, end = 18.dp),
+                    ) {
+                        Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(bossName.uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 11.sp), color = AbyssCrimson, letterSpacing = 1.4.sp)
+                                if (hud.activeBossPhase >= 2) {
+                                    Text("PHASE II", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp), color = RarityMythic)
+                                }
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(Color.White.copy(alpha = 0.14f))) {
+                                Box(Modifier.fillMaxWidth(hud.activeBossHpFrac).height(8.dp).background(if (hud.activeBossPhase >= 2) Color(0xFFFF6842) else AbyssCrimson))
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Treasure / Status toast
+            AnimatedVisibility(visible = hud.toast != null || statusBanner != null, enter = fadeIn() + slideInVertically(), exit = fadeOut() + slideOutVertically()) {
+                Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) {
                     val toast = hud.toast
                     if (toast != null) {
-                        val rarityColor = when (toast.rarity) {
+                        val rc = when (toast.rarity) {
                             TreasureRarity.COMMON -> RarityCommon
                             TreasureRarity.RARE -> RarityRare
                             TreasureRarity.EPIC -> RarityEpic
                             TreasureRarity.MYTHIC -> RarityMythic
                         }
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = ObsidianSurface.copy(alpha = 0.90f),
-                            border = BorderStroke(1.dp, rarityColor.copy(alpha = 0.78f)),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.AutoAwesome,
-                                    contentDescription = null,
-                                    tint = rarityColor,
-                                    modifier = Modifier.size(18.dp),
-                                )
+                        Surface(shape = RoundedCornerShape(12.dp), color = ObsidianSurface.copy(alpha = 0.9f), border = BorderStroke(1.dp, rc.copy(alpha = 0.8f))) {
+                            Row(Modifier.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = rc, modifier = Modifier.size(16.dp))
                                 Column {
-                                    Text(
-                                        text = "${toast.rarity.label.uppercase()} · ${toast.name}",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = rarityColor,
-                                    )
-                                    Text(
-                                        text = toast.subtitle,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MistGrey,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
+                                    Text("${toast.rarity.label.uppercase()} · ${toast.name}", style = MaterialTheme.typography.labelLarge, color = rc, fontSize = 12.sp)
+                                    Text(toast.subtitle, style = MaterialTheme.typography.bodyMedium, color = MistGrey, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
                     } else if (statusBanner != null) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = ObsidianSurface.copy(alpha = 0.88f),
-                            border = BorderStroke(1.dp, VerdantSpore.copy(alpha = 0.6f)),
-                        ) {
-                            Text(
-                                text = statusBanner,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = VerdantSpore,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-                            )
+                        Surface(shape = RoundedCornerShape(10.dp), color = ObsidianSurface.copy(alpha = 0.88f), border = BorderStroke(1.dp, VerdantSpore.copy(alpha = 0.7f))) {
+                            Text(statusBanner, style = MaterialTheme.typography.labelSmall, color = VerdantSpore, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
                         }
                     }
                 }
             }
         }
 
-        // Bottom Controls Layer (respects navigationBars!)
+        // Bottom Controls Layer
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.BottomCenter)
                 .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.Bottom,
         ) {
             if (!settings.leftHandedControls) {
                 VirtualJoystick(onMove = onJoystick)
-                ActionCluster(
-                    hud = hud,
-                    onInteract = onInteract,
-                    onFlare = onFlare,
-                    onStrike = onStrike,
-                    onMedkit = onMedkit,
-                )
+                ActionCluster(hud, onInteract, onFlare, onStrike, onSpell, onMedkit, onSpeedPotion, onOilPotion)
             } else {
-                ActionCluster(
-                    hud = hud,
-                    onInteract = onInteract,
-                    onFlare = onFlare,
-                    onStrike = onStrike,
-                    onMedkit = onMedkit,
-                )
+                ActionCluster(hud, onInteract, onFlare, onStrike, onSpell, onMedkit, onSpeedPotion, onOilPotion)
                 VirtualJoystick(onMove = onJoystick)
             }
         }
@@ -474,21 +408,10 @@ fun GamePlayScreen(
 }
 
 @Composable
-private fun ResourceMini(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    tint: Color,
-    value: Int,
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
+private fun ResourceMini(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color, value: Int) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(13.dp))
-        Text(
-            text = value.toString(),
-            style = MaterialTheme.typography.labelSmall,
-            color = StarlightWhite,
-        )
+        Text(value.toString(), style = MaterialTheme.typography.labelSmall, color = StarlightWhite)
     }
 }
 
@@ -500,29 +423,22 @@ private fun VirtualJoystick(onMove: (Float, Float) -> Unit) {
 
     Box(
         modifier = Modifier
-            .size(152.dp)
+            .size(148.dp)
             .testTag("virtual_joystick")
             .pointerInput(Unit) {
-                val maxRadius = 56.dp.toPx()
-                val restCenter = Offset(size.width * 0.48f, size.height * 0.56f)
+                val maxRadius = 54.dp.toPx()
+                val restCenter = Offset(size.width * 0.46f, size.height * 0.56f)
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     active = true
-                    origin = Offset(
-                        down.position.x.coerceIn(maxRadius * 0.5f, size.width - maxRadius * 0.5f),
-                        down.position.y.coerceIn(maxRadius * 0.5f, size.height - maxRadius * 0.5f),
-                    )
+                    origin = Offset(down.position.x.coerceIn(maxRadius * 0.5f, size.width - maxRadius * 0.5f), down.position.y.coerceIn(maxRadius * 0.5f, size.height - maxRadius * 0.5f))
                     knob = origin
                     onMove(0f, 0f)
                     while (true) {
                         val event = awaitPointerEvent()
                         val change = event.changes.firstOrNull { it.id == down.id }
                         if (change == null || !change.pressed) {
-                            active = false
-                            origin = restCenter
-                            knob = restCenter
-                            onMove(0f, 0f)
-                            break
+                            active = false; origin = restCenter; knob = restCenter; onMove(0f, 0f); break
                         }
                         val dx = change.position.x - origin.x
                         val dy = change.position.y - origin.y
@@ -538,28 +454,12 @@ private fun VirtualJoystick(onMove: (Float, Float) -> Unit) {
             },
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val rest = Offset(size.width * 0.48f, size.height * 0.56f)
+            val rest = Offset(size.width * 0.46f, size.height * 0.56f)
             val basePos = if (active) origin else rest
             val knobPos = if (active) knob else rest
-            val outerR = 54.dp.toPx()
-            val innerR = 23.dp.toPx()
-
-            drawCircle(
-                color = ObsidianSurface.copy(alpha = if (active) 0.52f else 0.30f),
-                radius = outerR,
-                center = basePos,
-            )
-            drawCircle(
-                color = (if (active) LampAmber else StarlightWhite).copy(alpha = if (active) 0.55f else 0.22f),
-                radius = outerR,
-                center = basePos,
-                style = Stroke(width = 1.6.dp.toPx()),
-            )
-            drawCircle(
-                color = (if (active) LampAmberBright else StarlightWhite).copy(alpha = if (active) 0.78f else 0.35f),
-                radius = innerR,
-                center = knobPos,
-            )
+            drawCircle(ObsidianSurface.copy(alpha = if (active) 0.58f else 0.36f), 52.dp.toPx(), basePos)
+            drawCircle((if (active) LampAmber else StarlightWhite).copy(alpha = if (active) 0.65f else 0.28f), 52.dp.toPx(), basePos, style = Stroke(2.dp.toPx()))
+            drawCircle((if (active) LampAmberBright else StarlightWhite).copy(alpha = if (active) 0.85f else 0.42f), 22.dp.toPx(), knobPos)
         }
     }
 }
@@ -570,42 +470,34 @@ private fun ActionCluster(
     onInteract: () -> Unit,
     onFlare: () -> Unit,
     onStrike: () -> Unit,
+    onSpell: () -> Unit,
     onMedkit: () -> Unit,
+    onSpeedPotion: () -> Unit,
+    onOilPotion: () -> Unit,
 ) {
-    Column(
-        horizontalAlignment = Alignment.End,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        // Contextual Interact Prompt (Door / Portal / Shrine)
-        AnimatedVisibility(
-            visible = hud.interactTarget != null,
-            enter = fadeIn() + slideInVertically { it / 2 },
-            exit = fadeOut() + slideOutVertically { it / 2 },
-        ) {
-            val target = hud.interactTarget
-            if (target != null) {
+    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        AnimatedVisibility(visible = hud.interactTarget != null, enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut() + slideOutVertically { it / 2 }) {
+            hud.interactTarget?.let { target ->
                 val accent = when (target) {
                     is InteractTarget.Portal -> if (target.activated) EclipseCyan else LampAmber
                     is InteractTarget.Door -> if (target.locked) RelicViolet else LampAmberBright
                     is InteractTarget.Shrine -> VerdantSpore
+                    is InteractTarget.Merchant -> LampAmberBright
                 }
                 val icon = when (target) {
                     is InteractTarget.Portal -> Icons.Rounded.AutoAwesome
                     is InteractTarget.Door -> if (target.locked) Icons.Rounded.Key else Icons.Rounded.DoorFront
                     is InteractTarget.Shrine -> Icons.Rounded.WbSunny
+                    is InteractTarget.Merchant -> Icons.Rounded.Storefront
                 }
                 Surface(
                     onClick = onInteract,
                     shape = RoundedCornerShape(14.dp),
-                    color = ObsidianSurface.copy(alpha = 0.88f),
+                    color = ObsidianSurface.copy(alpha = 0.90f),
                     border = BorderStroke(1.5.dp, accent),
                     modifier = Modifier.testTag("interact_button"),
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
+                    Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(icon, contentDescription = target.label, tint = accent, modifier = Modifier.size(18.dp))
                         Column {
                             Text(target.label, style = MaterialTheme.typography.labelLarge, color = accent)
@@ -616,105 +508,51 @@ private fun ActionCluster(
             }
         }
 
-        // Quick Medkit chip if carrying medkits and injured
-        if (hud.medkits > 0) {
-            Surface(
-                onClick = onMedkit,
-                shape = CircleShape,
-                color = ObsidianSurface.copy(alpha = 0.78f),
-                border = BorderStroke(1.dp, if (hud.hp < hud.maxHp) VerdantSpore else ObsidianBorder),
-                modifier = Modifier.testTag("medkit_button"),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    Icon(Icons.Rounded.LocalHospital, contentDescription = "Use Medkit", tint = VerdantSpore, modifier = Modifier.size(16.dp))
-                    Text("${hud.medkits}", style = MaterialTheme.typography.labelSmall, color = StarlightWhite)
-                }
+        // Quick Potion Belt (Medkit + Haste + Lamp Oil)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (hud.speedPotions > 0) {
+                GameActionMedallion("HASTE", Icons.Rounded.Speed, EclipseCyan, 0f, true, onSpeedPotion, 48, "speed_potion_button", badgeCount = hud.speedPotions)
+            }
+            if (hud.oilPotions > 0) {
+                GameActionMedallion("OIL", Icons.Rounded.LocalFireDepartment, LampAmberBright, 0f, true, onOilPotion, 48, "oil_potion_button", badgeCount = hud.oilPotions)
+            }
+            if (hud.medkits > 0) {
+                GameActionMedallion("HEAL", Icons.Rounded.LocalHospital, VerdantSpore, 0f, hud.hp < hud.maxHp, onMedkit, 48, "medkit_button", badgeCount = hud.medkits)
             }
         }
 
-        // Primary Combat & Light Flare buttons
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            // Light Flare Burst
-            CircularActionButton(
+        // Primary RPG Combat Medallions: Flare, Magic Spell, Weapon Attack
+        Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.Bottom) {
+            GameActionMedallion(
                 label = "FLARE",
                 icon = Icons.Rounded.FlashOn,
                 accentColor = LampAmberBright,
                 cooldownFrac = hud.flareCooldownFrac,
                 enabled = hud.flareCooldownFrac <= 0f && hud.lampCharge >= 20f,
                 onClick = onFlare,
-                sizeDp = 58,
+                sizeDp = 54,
                 tag = "flare_button",
             )
-
-            // Lantern-Edge Strike
-            CircularActionButton(
-                label = "STRIKE",
-                icon = Icons.Rounded.Bolt,
-                accentColor = EclipseCyan,
+            GameActionMedallion(
+                label = "MAGIC",
+                icon = Icons.Rounded.AutoFixHigh,
+                accentColor = Color(hud.equippedSpell.colorInt),
+                cooldownFrac = hud.spellCooldownFrac,
+                enabled = hud.spellCooldownFrac <= 0f,
+                onClick = onSpell,
+                sizeDp = 58,
+                tag = "spell_button",
+            )
+            GameActionMedallion(
+                label = if (hud.equippedWeapon.isRanged) "FIRE" else "STRIKE",
+                icon = if (hud.equippedWeapon.isRanged) Icons.Rounded.GpsFixed else Icons.Rounded.Bolt,
+                accentColor = Color(hud.equippedWeapon.colorInt),
                 cooldownFrac = hud.strikeCooldownFrac,
                 enabled = hud.strikeCooldownFrac <= 0f,
                 onClick = onStrike,
-                sizeDp = 68,
+                sizeDp = 70,
                 tag = "strike_button",
             )
-        }
-    }
-}
-
-@Composable
-private fun CircularActionButton(
-    label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    accentColor: Color,
-    cooldownFrac: Float,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    sizeDp: Int,
-    tag: String,
-) {
-    Surface(
-        onClick = onClick,
-        enabled = enabled,
-        shape = CircleShape,
-        color = ObsidianSurface.copy(alpha = if (enabled) 0.80f else 0.48f),
-        border = BorderStroke(1.5.dp, if (enabled) accentColor.copy(alpha = 0.82f) else ObsidianBorder),
-        modifier = Modifier
-            .size(sizeDp.dp)
-            .testTag(tag),
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            if (cooldownFrac > 0f) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    drawArc(
-                        color = accentColor.copy(alpha = 0.55f),
-                        startAngle = -90f,
-                        sweepAngle = 360f * (1f - cooldownFrac),
-                        useCenter = false,
-                        style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
-                    )
-                }
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = label,
-                    tint = if (enabled) accentColor else MistGrey,
-                    modifier = Modifier.size((sizeDp * 0.36f).dp),
-                )
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp),
-                    color = if (enabled) StarlightWhite else MistGrey,
-                    letterSpacing = 0.8.sp,
-                )
-            }
         }
     }
 }

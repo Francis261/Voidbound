@@ -74,6 +74,7 @@ fun MainMenuScreen(
     saveSummary: SaveSummary,
     onContinue: () -> Unit,
     onNewExpedition: () -> Unit,
+    onOpenWorldMap: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     val infinite = rememberInfiniteTransition(label = "menu_atmosphere")
@@ -268,80 +269,62 @@ fun MainMenuScreen(
                 }
                 Spacer(modifier = Modifier.height(14.dp))
 
-                Button(
+                VoidGameButton(
+                    text = stringResource(R.string.menu_continue),
+                    icon = Icons.Rounded.PlayArrow,
+                    style = GameButtonStyle.PRIMARY_AMBER,
                     onClick = onContinue,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = LampAmber,
-                        contentColor = VoidBlack,
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(54.dp)
-                        .testTag("continue_expedition_button"),
-                ) {
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(22.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.menu_continue), style = MaterialTheme.typography.labelLarge)
-                }
-
+                    height = 56.dp,
+                    testTag = "continue_expedition_button",
+                )
                 Spacer(modifier = Modifier.height(10.dp))
-
-                OutlinedButton(
+                VoidGameButton(
+                    text = "World Map",
+                    icon = Icons.Rounded.Explore,
+                    style = GameButtonStyle.ARCANE_CYAN,
+                    onClick = onOpenWorldMap,
+                    height = 50.dp,
+                    testTag = "menu_world_map_button",
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                VoidGameButton(
+                    text = stringResource(R.string.menu_new_expedition),
+                    icon = Icons.Rounded.AutoAwesome,
+                    style = GameButtonStyle.OBSIDIAN_IRON,
                     onClick = onNewExpedition,
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, ObsidianBorder.copy(alpha = 0.9f)),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = ObsidianSurface.copy(alpha = 0.65f),
-                        contentColor = StarlightWhite,
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp)
-                        .testTag("new_expedition_button"),
-                ) {
-                    Icon(Icons.Rounded.Explore, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.menu_new_expedition), style = MaterialTheme.typography.labelLarge)
-                }
+                    height = 48.dp,
+                    testTag = "new_expedition_button",
+                )
             } else {
-                Button(
+                VoidGameButton(
+                    text = stringResource(R.string.menu_new_expedition),
+                    icon = Icons.Rounded.PlayArrow,
+                    style = GameButtonStyle.PRIMARY_AMBER,
                     onClick = onNewExpedition,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = LampAmber,
-                        contentColor = VoidBlack,
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp)
-                        .testTag("new_expedition_button"),
-                ) {
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(22.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.menu_new_expedition), style = MaterialTheme.typography.labelLarge)
-                }
+                    height = 56.dp,
+                    testTag = "new_expedition_button",
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                VoidGameButton(
+                    text = "World Map",
+                    icon = Icons.Rounded.Explore,
+                    style = GameButtonStyle.ARCANE_CYAN,
+                    onClick = onOpenWorldMap,
+                    height = 50.dp,
+                    testTag = "menu_world_map_button",
+                )
             }
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            OutlinedButton(
+            VoidGameButton(
+                text = stringResource(R.string.menu_settings),
+                icon = Icons.Rounded.Settings,
+                style = GameButtonStyle.OBSIDIAN_IRON,
                 onClick = onOpenSettings,
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, ObsidianBorder.copy(alpha = 0.7f)),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = ObsidianSurface.copy(alpha = 0.45f),
-                    contentColor = MistGrey,
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .testTag("menu_settings_button"),
-            ) {
-                Icon(Icons.Rounded.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(stringResource(R.string.menu_settings), style = MaterialTheme.typography.labelLarge)
-            }
+                height = 48.dp,
+                testTag = "menu_settings_button",
+            )
 
             Spacer(modifier = Modifier.height(12.dp))
         }

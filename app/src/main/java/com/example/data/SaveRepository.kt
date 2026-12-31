@@ -3,8 +3,11 @@ package com.example.data
 import android.util.Base64
 import com.example.game.model.GameSettings
 import com.example.game.model.LampUpgrades
+import com.example.game.model.PetType
 import com.example.game.model.PlanetId
 import com.example.game.model.SaveData
+import com.example.game.model.SpellType
+import com.example.game.model.WeaponType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -22,6 +25,10 @@ class SaveRepository(private val dao: SaveDao) {
                 hapticsEnabled = entity.hapticsEnabled,
                 leftHandedControls = entity.leftHandedControls,
                 highPrecisionLighting = entity.highPrecisionLighting,
+                joystickSensitivity = entity.joystickSensitivity,
+                musicVolume = entity.musicVolume,
+                sfxVolume = entity.sfxVolume,
+                performanceMode = entity.performanceMode,
             )
         }
     }
@@ -44,6 +51,10 @@ class SaveRepository(private val dao: SaveDao) {
             hapticsEnabled = e.hapticsEnabled,
             leftHandedControls = e.leftHandedControls,
             highPrecisionLighting = e.highPrecisionLighting,
+            joystickSensitivity = e.joystickSensitivity,
+            musicVolume = e.musicVolume,
+            sfxVolume = e.sfxVolume,
+            performanceMode = e.performanceMode,
         )
     }
 
@@ -56,6 +67,10 @@ class SaveRepository(private val dao: SaveDao) {
                 hapticsEnabled = settings.hapticsEnabled,
                 leftHandedControls = settings.leftHandedControls,
                 highPrecisionLighting = settings.highPrecisionLighting,
+                joystickSensitivity = settings.joystickSensitivity,
+                musicVolume = settings.musicVolume,
+                sfxVolume = settings.sfxVolume,
+                performanceMode = settings.performanceMode,
             )
         )
     }
@@ -74,6 +89,14 @@ class SaveRepository(private val dao: SaveDao) {
         keys = keys,
         starShards = starShards,
         medkits = medkits,
+        speedPotions = speedPotions,
+        oilPotions = oilPotions,
+        equippedWeapon = equippedWeapon.id,
+        unlockedWeapons = unlockedWeapons.joinToString("|"),
+        equippedSpell = equippedSpell.id,
+        unlockedSpells = unlockedSpells.joinToString("|"),
+        equippedPet = equippedPet.id,
+        unlockedPets = unlockedPets.joinToString("|"),
         collectedTreasureIds = collectedTreasureIds.joinToString("|"),
         openedDoorIds = openedDoorIds.joinToString("|"),
         unlockedPortalIds = unlockedPortalIds.joinToString("|"),
@@ -104,11 +127,21 @@ class SaveRepository(private val dao: SaveDao) {
         keys = keys,
         starShards = starShards,
         medkits = medkits,
+        speedPotions = speedPotions,
+        oilPotions = oilPotions,
+        equippedWeapon = WeaponType.fromId(equippedWeapon),
+        unlockedWeapons = splitSet(unlockedWeapons).ifEmpty { setOf(WeaponType.LANTERN_BLADE.id) },
+        equippedSpell = SpellType.fromId(equippedSpell),
+        unlockedSpells = splitSet(unlockedSpells).ifEmpty { setOf(SpellType.ASTRAL_NOVA.id) },
+        equippedPet = PetType.fromId(equippedPet),
+        unlockedPets = splitSet(unlockedPets).ifEmpty { setOf(PetType.NONE.id, PetType.LUMEN_WISP.id) },
         collectedTreasureIds = splitSet(collectedTreasureIds),
         openedDoorIds = splitSet(openedDoorIds),
         unlockedPortalIds = splitSet(unlockedPortalIds),
         defeatedUniqueIds = splitSet(defeatedUniqueIds),
-        discoveredPlanetIds = splitSet(discoveredPlanetIds).ifEmpty { setOf(PlanetId.FORGOTTEN_FRONTIER.id) },
+        discoveredPlanetIds = splitSet(discoveredPlanetIds).ifEmpty {
+            setOf(PlanetId.FOREST.id, PlanetId.UNDERGROUND.id, PlanetId.DUNGEON.id)
+        },
         exploredBitsets = decodeBitsets(exploredBitsetsEncoded),
         upgrades = LampUpgrades(
             radiusLevel = radiusLevel,

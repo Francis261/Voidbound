@@ -23,6 +23,7 @@ import com.example.ui.PauseOverlay
 import com.example.ui.PortalPickerOverlay
 import com.example.ui.SettingsOverlay
 import com.example.ui.VictoryOverlay
+import com.example.ui.WorldMapScreen
 import com.example.ui.theme.VoidboundTheme
 
 class MainActivity : ComponentActivity() {
@@ -48,7 +49,6 @@ class MainActivity : ComponentActivity() {
                 val portalPickerOpen by viewModel.portalPickerOpen.collectAsStateWithLifecycle()
                 val statusBanner by viewModel.statusBanner.collectAsStateWithLifecycle()
 
-                // Back navigation handling for secondary screens and overlays
                 BackHandler(enabled = screen == AppScreen.PLAYING || settingsOpen) {
                     when {
                         settingsOpen -> viewModel.closeSettings()
@@ -66,7 +66,17 @@ class MainActivity : ComponentActivity() {
                                 saveSummary = saveSummary,
                                 onContinue = viewModel::continueExpedition,
                                 onNewExpedition = viewModel::startNewExpedition,
+                                onOpenWorldMap = viewModel::openWorldMap,
                                 onOpenSettings = viewModel::openSettings,
+                            )
+                        }
+
+                        AppScreen.WORLD_MAP -> {
+                            WorldMapScreen(
+                                worldBuilder = viewModel.worldBuilder,
+                                hud = hud,
+                                onSelectSector = viewModel::travelToSector,
+                                onBack = viewModel::closeWorldMap,
                             )
                         }
 
@@ -82,7 +92,11 @@ class MainActivity : ComponentActivity() {
                                 onInteract = viewModel::triggerInteract,
                                 onFlare = viewModel::triggerFlare,
                                 onStrike = viewModel::triggerStrike,
+                                onSpell = viewModel::triggerSpell,
                                 onMedkit = viewModel::triggerMedkit,
+                                onSpeedPotion = viewModel::triggerSpeedPotion,
+                                onOilPotion = viewModel::triggerOilPotion,
+                                onOpenMap = viewModel::openWorldMap,
                                 onPause = viewModel::openPause,
                                 onOpenInventory = { viewModel.openInventory(tab = 0) },
                             )
@@ -94,7 +108,8 @@ class MainActivity : ComponentActivity() {
                             hud = hud,
                             onResume = viewModel::closePause,
                             onSave = viewModel::saveNow,
-                            onOpenUpgrades = { viewModel.openInventory(tab = 1) },
+                            onOpenUpgrades = { viewModel.openInventory(tab = 2) },
+                            onOpenMap = viewModel::openWorldMap,
                             onOpenSettings = viewModel::openSettings,
                             onMainMenu = viewModel::returnToMainMenu,
                         )
@@ -106,7 +121,15 @@ class MainActivity : ComponentActivity() {
                             initialTab = inventoryTab,
                             onBuyUpgrade = viewModel::buyUpgrade,
                             onCraftMedkit = viewModel::craftMedkit,
-                            onTravelPlanet = viewModel::travelToPlanet,
+                            onCraftSpeedPotion = viewModel::craftSpeedPotion,
+                            onCraftOilPotion = viewModel::craftOilPotion,
+                            onCraftKeySigil = viewModel::craftKeySigil,
+                            onBuyFuelRefill = viewModel::buyFuelRefill,
+                            onBuyStarShard = viewModel::buyStarShard,
+                            onEquipWeapon = viewModel::equipOrBuyWeapon,
+                            onEquipSpell = viewModel::equipOrBuySpell,
+                            onEquipPet = viewModel::equipOrBuyPet,
+                            onOpenWorldMap = viewModel::openWorldMap,
                             onClose = viewModel::closeInventory,
                         )
                     }
@@ -129,6 +152,7 @@ class MainActivity : ComponentActivity() {
 
                     if (hud.isDead && screen == AppScreen.PLAYING) {
                         DeathOverlay(
+                            reason = hud.deathReason,
                             onRespawn = viewModel::respawnAtBeacon,
                             onMenu = viewModel::returnToMainMenu,
                         )
